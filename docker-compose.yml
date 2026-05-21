@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  postgres-db:
+    image: postgres:16
+    container_name: carbigdata-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: adminpassword
+      POSTGRES_DB: carbigdata_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - carbigdata-net
+
+  minio-storage:
+    image: minio/minio:latest
+    container_name: carbigdata-minio
+    restart: always
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: adminpassword
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - carbigdata-net
+
+  api:
+    build: .
+    container_name: carbigdata-api
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-db:5432/carbigdata_db
+      - SPRING_DATASOURCE_USERNAME=admin
+      - SPRING_DATASOURCE_PASSWORD=adminpassword
+      - MINIO_URL=http://minio-storage:9000
+      - MINIO_ACCESS_KEY=admin
+      - MINIO_SECRET_KEY=adminpassword
+    depends_on:
+      - postgres-db
+      - minio-storage
+    networks:
+      - carbigdata-net
+
+volumes:
+  postgres_data:
+  minio_data:
+
+networks:
+  carbigdata-net:
+    driver: bridge
